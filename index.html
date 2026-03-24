@@ -40,39 +40,36 @@
         }
         .matchstick {
             position: absolute;
-            width: 80px;
-            height: 12px;
+            width: 12px;
+            height: 80px;
             background: var(--match-body);
             border-radius: 4px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.3);
             cursor: grab;
             z-index: 10;
-            transition: box-shadow 0.2s;
-            transform-origin: center;
+            transition: transform 0.2s, box-shadow 0.2s; /* 增加平滑旋轉效果 */
+            transform-origin: center center;
         }
         .matchstick::before {
             content: '';
             position: absolute;
-            left: -4px;
-            top: -2px;
+            left: -2px;
+            top: -4px;
             width: 16px;
             height: 16px;
             background: var(--match-head);
             border-radius: 50%;
         }
-        .matchstick.vertical {
-            width: 12px;
-            height: 80px;
-        }
-        .matchstick.vertical::before {
-            left: -2px;
-            top: -4px;
+        /* 橫放狀態 */
+        .matchstick.horizontal {
+            transform: rotate(90deg);
         }
         .dragging {
             opacity: 0.9;
             cursor: grabbing;
-            z-index: 100;
+            z-index: 100 !important;
             box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            transition: none; /* 拖動時關閉動畫，避免延遲感 */
         }
         .answer-overlay, .menu-screen {
             position: absolute;
@@ -105,100 +102,55 @@
 </head>
 <body class="flex flex-col h-screen">
 
-    <!-- 目錄界面 -->
     <div id="menu-screen" class="menu-screen">
         <h1 class="text-4xl font-bold text-yellow-500 mb-2">火柴棒益智大賽</h1>
         <p class="text-slate-400 mb-8">請選擇一個挑戰題目</p>
-        <div id="level-list" class="w-full flex flex-col items-center overflow-y-auto max-h-[70vh]">
-            <!-- 按鈕由 JS 生成 -->
-        </div>
+        <div id="level-list" class="w-full flex flex-col items-center overflow-y-auto max-h-[70vh]"></div>
     </div>
 
-    <!-- 頂部資訊列 -->
     <header class="p-4 flex justify-between items-center bg-slate-900 shadow-lg">
         <div>
             <button onclick="backToMenu()" class="text-xs text-blue-400 mb-1">← 返回目錄</button>
             <h1 id="level-title" class="text-xl font-bold text-yellow-500">載入中...</h1>
-            <p id="level-desc" class="text-sm text-slate-400 truncate max-w-[200px] md:max-w-none">請拼出題目並完成解答</p>
+            <p id="level-desc" class="text-sm text-slate-400 truncate max-w-[200px]">請拼出題目並完成解答</p>
         </div>
         <div class="flex flex-col items-end">
             <div id="timer" class="text-3xl font-mono font-bold text-red-500">03:00</div>
-            <button id="btn-hand" onclick="raiseHand()" class="mt-1 bg-blue-600 active:bg-blue-800 px-4 py-2 rounded-full text-sm font-bold transition-all">
+            <button id="btn-hand" onclick="raiseHand()" class="mt-1 bg-blue-600 px-4 py-2 rounded-full text-sm font-bold">
                 ✋ 舉手完成
             </button>
         </div>
     </header>
 
-    <!-- 拼圖區域 (畫布) -->
-    <main id="main-stage" class="game-canvas">
-        <!-- 拖進來的火柴會在此 -->
-    </main>
+    <main id="main-stage" class="game-canvas"></main>
 
-    <!-- 火柴存放區 (Holder) -->
-    <div class="px-4 text-xs text-slate-400 mb-1">火柴領取處：</div>
-    <div id="match-holder" class="matchstick-holder relative">
-        <!-- 初始火柴會打直排好在此 -->
-    </div>
+    <div class="px-4 text-xs text-slate-400 mb-1">火柴領取處：(點擊火柴可旋轉)</div>
+    <div id="match-holder" class="matchstick-holder relative"></div>
 
-    <!-- 底部控制欄 -->
     <footer class="p-4 bg-slate-900 flex justify-around items-center">
-        <div class="text-xs text-slate-500">提示：點擊火柴可旋轉</div>
         <button onclick="resetLevel()" class="bg-slate-700 px-4 py-2 rounded-lg text-sm">重置火柴</button>
     </footer>
 
-    <!-- 答案與結果層 -->
     <div id="overlay" class="answer-overlay hidden">
         <h2 class="text-2xl font-bold text-yellow-400 mb-4">結果公布</h2>
-        <div id="answer-content" class="bg-slate-800 p-6 rounded-xl border-2 border-yellow-600 mb-6 max-w-md text-left">
-            <!-- 答案內容 -->
-        </div>
+        <div id="answer-content" class="bg-slate-800 p-6 rounded-xl border-2 border-yellow-600 mb-6 max-w-md text-left"></div>
         <div class="flex gap-4">
-            <button onclick="backToMenu()" class="bg-slate-700 px-8 py-3 rounded-full font-bold">
-                返回目錄
-            </button>
-            <button id="next-btn" onclick="nextLevel()" class="bg-green-600 px-8 py-3 rounded-full font-bold hover:bg-green-500">
-                下一題
-            </button>
+            <button onclick="backToMenu()" class="bg-slate-700 px-8 py-3 rounded-full font-bold">返回目錄</button>
+            <button id="next-btn" onclick="nextLevel()" class="bg-green-600 px-8 py-3 rounded-full font-bold">下一題</button>
         </div>
     </div>
 
-    <!-- 舉手提示 -->
     <div id="toast" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-blue-500 text-white px-8 py-4 rounded-2xl font-bold text-xl shadow-2xl hidden z-[600]">
         老師已收到你的舉手！🖐️
     </div>
 
     <script>
         const levels = [
-            {
-                title: "第 1 題：等式成立",
-                desc: "請移動 1 根火柴讓算式成立 (6+4=4)。",
-                sticks: 12,
-                answer: "1. 將 6 變成 0 (0+4=4)<br>2. 將 6 變成 5 且 4 變成 9 (5+4=9)<br>3. 將 + 變成 - 且 6 變成 8 (8-4=4)"
-            },
-            {
-                title: "第 2 題：變換數字",
-                desc: "請移動 1 根火柴讓數字 10 變成數字 5。",
-                sticks: 8,
-                answer: "將羅馬數字 X 的其中一根斜放，與另一根組成 V (5)。"
-            },
-            {
-                title: "第 3 題：正方形變換",
-                desc: "請移動 4 根火柴讓 2 個正方形變成 3 個正方形。每根火柴都必須用到。",
-                sticks: 13,
-                answer: "將外部火柴移至中間共用，創造出三個正方形空間。"
-            },
-            {
-                title: "第 4 題：複雜等式",
-                desc: "請移動 2 根火柴讓算式成立。",
-                sticks: 27,
-                answer: "通常涉及改變數字（例如 9 變 0）或改變符號（+ 變 -）。"
-            },
-            {
-                title: "第 5 題：幾何挑戰",
-                desc: "請用 12 根火柴拼出 6 個一樣大小的三角形。",
-                sticks: 12,
-                answer: "拼出一個立體的「正四面體」，或排成一個六角星形（內含 6 個小三角形）。"
-            }
+            { title: "第 1 題：等式成立", desc: "請移動 1 根讓 (6+4=4) 成立。", sticks: 12, answer: "1. 6變0 (0+4=4)<br>2. 6變5且4變9 (5+4=9)<br>3. +變-且6變8 (8-4=4)" },
+            { title: "第 2 題：變換數字", desc: "請移動 1 根讓數字 10 變成 5。", sticks: 8, answer: "將羅馬數字 X 的一根斜放，與另一根組成 V (5)。" },
+            { title: "第 3 題：正方形變換", desc: "移動 4 根讓 2 個正方形變成 3 個。", sticks: 13, answer: "將外部火柴移至中間共用，創造出三個正方形空間。" },
+            { title: "第 4 題：複雜等式", desc: "請移動 2 根火柴讓算式成立。", sticks: 25, answer: "通常涉及改變數字（例如 9 變 0）或改變符號（+ 變 -）。" },
+            { title: "第 5 題：幾何挑戰", desc: "用 12 根拼出 6 個一樣大的三角形。", sticks: 12, answer: "拼出一個立體的「正四面體」。" }
         ];
 
         let currentLevelIndex = 0;
@@ -206,7 +158,9 @@
         let timerInterval;
         let isDragging = false;
         let activeStick = null;
+        let startPos = { x: 0, y: 0 };
         let offset = { x: 0, y: 0 };
+        let hasMoved = false; // 用來判斷是點擊還是拖動
 
         const stage = document.getElementById('main-stage');
         const holder = document.getElementById('match-holder');
@@ -214,156 +168,45 @@
         const overlay = document.getElementById('overlay');
         const menuScreen = document.getElementById('menu-screen');
         const levelList = document.getElementById('level-list');
-        const toast = document.getElementById('toast');
 
-        // 生成目錄按鈕
         function renderMenu() {
             levelList.innerHTML = '';
             levels.forEach((lv, idx) => {
                 const btn = document.createElement('button');
                 btn.className = 'level-btn';
-                btn.innerHTML = `
-                    <div class="font-bold text-yellow-500">${lv.title}</div>
-                    <div class="text-xs text-slate-400">${lv.desc}</div>
-                `;
+                btn.innerHTML = `<div class="font-bold text-yellow-500">${lv.title}</div><div class="text-xs text-slate-400">${lv.desc}</div>`;
                 btn.onclick = () => startLevel(idx);
                 levelList.appendChild(btn);
             });
         }
 
-        function startLevel(index) {
-            currentLevelIndex = index;
-            menuScreen.classList.add('hidden');
-            const lv = levels[index];
-            document.getElementById('level-title').innerText = lv.title;
-            document.getElementById('level-desc').innerText = lv.desc;
-            overlay.classList.add('hidden');
-            stage.innerHTML = '';
-            holder.innerHTML = '';
-            
-            // 下一題按鈕控制
-            document.getElementById('next-btn').style.display = (index >= levels.length - 1) ? 'none' : 'block';
-
-            for(let i=0; i < lv.sticks; i++) {
-                const x = 20 + (i * 25);
-                createStick(x, 10, true);
-            }
-
-            resetTimer();
-        }
-
-        function backToMenu() {
-            clearInterval(timerInterval);
-            menuScreen.classList.remove('hidden');
-            overlay.classList.add('hidden');
-        }
-
-        function createStick(x, y, inHolder = true) {
+        function createStick(x, y) {
             const stick = document.createElement('div');
-            stick.className = 'matchstick vertical';
+            stick.className = 'matchstick';
             stick.style.left = x + 'px';
             stick.style.top = y + 'px';
             
             stick.addEventListener('touchstart', startDrag, {passive: false});
             stick.addEventListener('mousedown', startDrag);
-            stick.addEventListener('click', (e) => {
-                if(!isDragging) stick.classList.toggle('vertical');
-            });
-
-            if(inHolder) holder.appendChild(stick);
-            else stage.appendChild(stick);
+            
+            holder.appendChild(stick);
         }
 
         function startDrag(e) {
             if(e.cancelable) e.preventDefault();
-            isDragging = true;
             activeStick = e.currentTarget;
-            activeStick.classList.add('dragging');
             const point = e.touches ? e.touches[0] : e;
             const rect = activeStick.getBoundingClientRect();
+            
+            isDragging = true;
+            hasMoved = false;
+            startPos = { x: point.clientX, y: point.clientY };
             offset.x = point.clientX - rect.left;
             offset.y = point.clientY - rect.top;
 
+            activeStick.classList.add('dragging');
+
             if (activeStick.parentElement === holder) {
-                const globalRect = activeStick.getBoundingClientRect();
                 const stageRect = stage.getBoundingClientRect();
                 stage.appendChild(activeStick);
-                activeStick.style.left = (globalRect.left - stageRect.left) + 'px';
-                activeStick.style.top = (globalRect.top - stageRect.top) + 'px';
-            }
-        }
-
-        function doDrag(e) {
-            if(!isDragging || !activeStick) return;
-            const point = e.touches ? e.touches[0] : e;
-            const stageRect = stage.getBoundingClientRect();
-            let x = point.clientX - stageRect.left - offset.x;
-            let y = point.clientY - stageRect.top - offset.y;
-            x = Math.max(-20, Math.min(x, stage.clientWidth - 20));
-            y = Math.max(-20, Math.min(y, stage.clientHeight - 20));
-            activeStick.style.left = x + 'px';
-            activeStick.style.top = y + 'px';
-        }
-
-        function endDrag() {
-            if(activeStick) {
-                activeStick.classList.remove('dragging');
-                activeStick = null;
-            }
-            setTimeout(() => { isDragging = false; }, 100);
-        }
-
-        document.addEventListener('mousemove', doDrag);
-        document.addEventListener('touchmove', doDrag, {passive: false});
-        document.addEventListener('mouseup', endDrag);
-        document.addEventListener('touchend', endDrag);
-
-        function resetTimer() {
-            clearInterval(timerInterval);
-            timeLeft = 180;
-            updateTimerUI();
-            timerInterval = setInterval(() => {
-                timeLeft--;
-                updateTimerUI();
-                if(timeLeft <= 0) {
-                    clearInterval(timerInterval);
-                    showAnswer();
-                }
-            }, 1000);
-        }
-
-        function updateTimerUI() {
-            const m = Math.floor(timeLeft / 60);
-            const s = timeLeft % 60;
-            timerEl.innerText = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
-        }
-
-        function raiseHand() {
-            toast.classList.remove('hidden');
-            setTimeout(() => toast.classList.add('hidden'), 3000);
-            clearInterval(timerInterval);
-            showAnswer(); // 舉手後也顯示答案確認
-        }
-
-        function showAnswer() {
-            document.getElementById('answer-content').innerHTML = levels[currentLevelIndex].answer;
-            overlay.classList.remove('hidden');
-        }
-
-        function nextLevel() {
-            if(currentLevelIndex < levels.length - 1) {
-                startLevel(currentLevelIndex + 1);
-            }
-        }
-
-        function resetLevel() {
-            startLevel(currentLevelIndex);
-        }
-
-        window.onload = () => {
-            renderMenu();
-        };
-    </script>
-</body>
-</html>
-
+                activeStick.style.left = (rect.left - stageRect
